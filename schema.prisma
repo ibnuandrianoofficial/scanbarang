@@ -1,0 +1,71 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  ADMIN
+  SUPERVISOR
+  SCANNER
+}
+
+enum ShipmentStatus {
+  OPEN
+  LOADING
+  COMPLETED
+  CANCELLED
+}
+
+model User {
+  id         String        @id @default(cuid())
+  name       String
+  email      String        @unique
+  password   String
+  role       Role          @default(SCANNER)
+  lastSeenAt DateTime?
+  createdAt  DateTime      @default(now())
+  scans      Scan[]
+  logs       ActivityLog[]
+}
+
+model Shipment {
+  id                 String         @id @default(cuid())
+  containerNumber    String         @unique
+  customerName       String
+  destinationCountry String
+  destinationPort    String
+  shipmentDate       DateTime
+  status             ShipmentStatus @default(OPEN)
+  createdAt          DateTime       @default(now())
+  scans              Scan[]
+}
+
+model Scan {
+  id         String   @id @default(cuid())
+  barcode    String
+  shipmentId String
+  userId     String
+  scannedAt  DateTime @default(now())
+  shipment   Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+  user       User     @relation(fields: [userId], references: [id])
+
+  @@unique([shipmentId, barcode])
+  @@index([scannedAt])
+  @@index([userId])
+}
+
+model ActivityLog {
+  id        String   @id @default(cuid())
+  userId    String
+  action    String
+  detail    String?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id])
+
+  @@index([action, createdAt])
+}
